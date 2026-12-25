@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="t d">
   <title id="t">Planning Experiments</title>
-  <desc id="d">A*, Hybrid A*, RRT*, dynamic window and potential fields, side by side</desc>
+  <desc id="d">Early drafts of a Hybrid A* planner, 2018</desc>
   <defs>
     <radialGradient id="g" cx="80%" cy="50%" r="60%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0e1116"/></radialGradient>
     <style>
@@ -30,7 +30,7 @@
   <g transform="translate(60 0)">
     <g class="fade"><circle class="dot" cx="7" cy="70" r="6" fill="#1fd17f"/><text class="k" x="22" y="75">Motion planning · lab notebook</text></g>
     <text class="t fade f2" x="0" y="140" style="font-size:50px">Planning Experiments</text>
-    <text class="s fade f3" x="0" y="180">A*, Hybrid A*, RRT*, dynamic window and potential fields, side by side</text>
+    <text class="s fade f3" x="0" y="180">Early drafts of a Hybrid A* planner, 2018</text>
     <g class="fade f4" transform="translate(0 214)"><rect x="0" width="70" height="30" rx="15" fill="#3d7bff" fill-opacity=".14" stroke="#3d7bff" stroke-opacity=".55"/><text class="c" x="9" y="20">Python</text><rect x="80" width="45" height="30" rx="15" fill="#ffb400" fill-opacity=".14" stroke="#ffb400" stroke-opacity=".55"/><text class="c" x="89" y="20">ROS</text><rect x="136" width="62" height="30" rx="15" fill="#1fd17f" fill-opacity=".14" stroke="#1fd17f" stroke-opacity=".55"/><text class="c" x="145" y="20">NumPy</text><rect x="208" width="79" height="30" rx="15" fill="#ff5c8a" fill-opacity=".14" stroke="#ff5c8a" stroke-opacity=".55"/><text class="c" x="217" y="20">Jupyter</text></g>
   </g>
   <g transform="translate(800 22)"><path d="M10 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M44 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M78 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M112 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M146 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M180 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M214 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M248 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M282 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M316 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M350 10V240" stroke="#9aa3b2" opacity=".15"/><path d="M10 10H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 44H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 78H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 112H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 146H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 180H350" stroke="#9aa3b2" opacity=".15"/><path d="M10 214H350" stroke="#9aa3b2" opacity=".15"/><rect x="146" y="78" width="66" height="96" rx="6" fill="#ff5c8a" opacity=".35"/>
