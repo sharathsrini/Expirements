@@ -1,26 +1,77 @@
-
+#!/usr/bin/env python
 import numpy as np
 import time
 import rospy
-from nav_msgs.msg import OccupancyGrid
-from std_msgs.msg import Float32
-import matplotlib.pyplot as plt
+from nav_msgs import OccupancyGrid
 # Vehicle Parameters
-
-from visualization_msgs.msg import Marker
-from visualization_msgs.msg import MarkerArray
-from geometry_msgs.msg import Quaternion, Pose, Point, Vector3
-from std_msgs.msg import Header, ColorRGBA
 
 SPEED = 1.4
 LENGTH = 1.5
-
 vehicle_points = np.array([[-1.1, 2],[0, 2],[1.1, 2],[-1.1, 0],[0, 0],[1.1,0],[-1.1, -2],[0, -2],[1.1, -2]])
-
-
-
 max_angle = 0.785398
 min_angle = -0.785398
+
+
+
+def callback(msg):
+    
+
+    
+    grid = np.array(msg.data).reshape((msg.info.height, msg.info.width))
+
+    #grid_origin = np.array([msg.info.origin.position.x, msg.info.origin.position.y])
+
+    coll_cell_side =  msg.info.resolution
+
+    grid_x_m = 40
+    grid_y_m = 40
+
+    #coll_cell_side = 0.5
+    grid_coll_x = np.int( np.ceil(grid_x_m/coll_cell_side) )
+    grid_coll_y = np.int( np.ceil(grid_y_m/coll_cell_side) )
+
+    
+
+    cell_side = 0.5
+
+    x_offset =  msg.info.origin.position.x
+    y_offset =  msg.info.origin.position.y
+
+    #x_offset = (grid.shape[1]*coll_cell_side)/2
+    #y_offset = (grid.shape[0]*coll_cell_side)/2
+
+    state_cell_side = 0.5
+
+    grid_state_x = np.int( np.ceil(grid_x_m/state_cell_side) )
+    grid_state_y = np.int( np.ceil(grid_y_m/state_cell_side) )
+
+    NUM_THETA_CELLS = 360
+
+
+    search_service()   
+
+  
+def listener():
+
+
+    rospy.init_node('listener', anonymous=True)
+
+    rospy.Subscriber("Occupancy_grid", OccupancyGrid, callback)
+
+
+    rospy.spin()
+
+def search_service():
+       rospy.init_node('search_server', anonymous=True)
+
+       s = rospy.Service('steer', Steer, search())
+       rospy.spin()
+
+  
+
+
+ 
+
 
 
 ### State Model
@@ -38,6 +89,32 @@ class state:
 
 
 ### State Transition
+
+def transition(v_state, delta, dt, goal):
+   
+    # ---Begin bicycle model---
+    
+    omega = SPEED/LENGTH * np.tan(delta)
+    
+    
+    d_x = SPEED * np.cos(v_state.theta) * dt
+    d_y = SPEED * np.sin(v_state.theta) * dt
+    
+    next_x = v_state.x + d_x
+    next_y = v_state.y + d_y
+    next_theta = normalize(v_state.theta + (omega*dt)) 
+
+    # ---End bicycle model-----
+    next_g = v_state.g + np.sqrt( d_x * d_x +  d_y * d_y )
+    next_f = next_g+heuristic(next_x, next_y, goal)
+    next_steer = delta
+
+    # Create a new State object with all of the "next" values.
+    new_state = state(next_x, next_y, next_theta, next_g, next_f, next_steer)
+
+    return new_state
+
+
 
 def transition(v_state, delta, dt, goal):
    
@@ -64,22 +141,6 @@ def transition(v_state, delta, dt, goal):
     new_state = state(next_x, next_y, next_theta, next_g, next_f, next_h, next_steer)
 
     return new_state
-
-
-### Grid Resolution
-
-grid_x_m = 40
-grid_y_m = 40
-
-coll_cell_side = 0.5
-grid_coll_x = np.int( np.ceil(grid_x_m/coll_cell_side) )
-grid_coll_y = np.int( np.ceil(grid_y_m/coll_cell_side) )
-
-grid = np.zeros((grid_coll_x,grid_coll_y), np.int)
-
-cell_side = 1.0
-x_offset = (grid.shape[1]*coll_cell_side)/2
-y_offset = (grid.shape[0]*coll_cell_side)/2
 
 
 
@@ -141,21 +202,19 @@ def rotation(w,t):
 def transformation(w, x, y,t):
     p = np.zeros_like(w)
     for i in range(p.shape[0]):
-        p[i][0:2] = w[i][0:2]+[x,y]
-        
+        p[i][0:2] = w[i][0:2]+[x,y]    
     return rotation(p,(t-np.pi/2))
     
     
 
 
 
-#def get_grid_coordinates(x, y):
-    #x = x+x_offset
-    #y = y+y_offset
-    #cell_x = np.floor(x/cell_side)
-    #cell_y = np.floor(y/cell_side)
-    #grid[cell_y, cell_x] = 2
-    #return cell_x, cell_y
+def get_grid_coordinates(x, y):
+    x = x+x_offset
+    y = y+y_offset
+    cell_x = np.floor(x/cell_side)
+    cell_y = np.floor(y/cell_side)
+    return cell_x, cell_y
     
 
 
@@ -164,7 +223,6 @@ def check_occupancy(x, y):
     y = y+y_offset
     cell_x = np.floor(x/coll_cell_side)
     cell_y = np.floor(y/coll_cell_side)
-    #grid[cell_y, cell_x] = 2
     return grid[int(cell_y), int(cell_x)]
 
 
@@ -197,15 +255,10 @@ def checkLimits( x,y ):
     
     return result
 
-state_cell_side = 1.0
-grid_state_x = np.int( np.ceil(grid_x_m/state_cell_side) )
-grid_state_y = np.int( np.ceil(grid_y_m/state_cell_side) )
-
-NUM_THETA_CELLS = 360
 
 
-x_state_offset = grid_x_m/2.0
-y_state_offset = grid_y_m/2.0
+#x_state_offset = grid_x_m/2.0
+#y_state_offset = grid_y_m/2.0
 
 
 def check_closed(x, y, theta):
@@ -231,10 +284,6 @@ def set_closed(x, y, theta):
     closed[int(cell_theta)][int(cell_y)][int(cell_x)] = 1
 
 
-current_state = state(0.0, 0.0, np.pi/2, 0.0, 0.0, 0.0, 0.0)
-new_points = np.copy(vehicle_points)
-#print(new_points)
-Goal = goal( -200.0, 0.0 )
 
 
 closed = [[[0 for x in range(grid_state_x)] for y in range(grid_state_y)] for cell in range(NUM_THETA_CELLS)]
@@ -258,12 +307,6 @@ path_y.append( current_state.y )
 
 def search():
 
-    topic = 'visualization_marker_array'
-    publisher = rospy.Publisher(topic, MarkerArray, queue_size=100)
-
-    markerArray = MarkerArray()
-
-
     goal_reached = 0
     grid_goal = 0
     counter = 0
@@ -271,7 +314,7 @@ def search():
     low_h = 0
     low_index = 0
     for count in range(2):
-        #start = time.time()
+        start = time.time()
         while ( len(open_list) > 0 ) & (goal_reached == 0) & (counter<time_out) & (grid_goal ==0 ):
             
             counter+=1
@@ -284,22 +327,15 @@ def search():
             
             path_index = path_link.index
 
-           # print( "" )
-            #print( "Best path")
-            #print( path_state.x, path_state.y, path_state.theta, path_state.f )
+           
             path_x.append( path_state.x )
             path_y.append( path_state.y )
            
 
-            #exit = 0
-
-            #while exit == 0:
+           
 
             delta_angle = delta_t( path_state.steer, 4, 0.0872665 )
 
-            #delta_angle = [ 30 * np.pi / 180, 60 * np.pi / 180, 0, -60 * np.pi / 180, -30 * np.pi / 180 ]
-
-            #print( delta_angle )
 
             state_list = []
 
@@ -307,7 +343,7 @@ def search():
                 
                 new_state = transition( path_state, delta_angle[i], 0.1, Goal)
                 
-                #print( new_state.x, new_state.y, new_state.theta )
+                
                 
                 if checkLimits( new_state.x , new_state.y ) == True:
                     if check_closed( new_state.x, new_state.y, new_state.theta ) == 0:                
@@ -341,13 +377,13 @@ def search():
             for i in range(len(state_list)):
 
                 check = 0
-                new_points = transformation(vehicle_points, state_list[i].x, state_list[i].y, state_list[i].theta)
-                #new_points = [ [ state_list[i].x, state_list[i].y ] ]
+                #new_points = transformation(vehicle_points, state_list[i].x, state_list[i].y, state_list[i].theta)
+                new_points = [ [ state_list[i].x, state_list[i].y ] ]
                 
                 for point in new_points :
                     if checkLimits(point[0],point[1]) == True:
 
-                        #get_x, get_y = get_grid_coordinates(point[0], point[1])
+                        get_x, get_y = get_grid_coordinates(point[0], point[1])
                         
                         check = check_occupancy(point[0], point[1])
                        
@@ -385,7 +421,6 @@ def search():
                     
                     
                     trace_link = link( nstate, path_index )
-
                     trace_list.append( trace_link )
                     
                     if (low_h == 0) :
@@ -405,174 +440,60 @@ def search():
                         path_x.append( nstate.x )
                         path_y.append( nstate.y )
                         print( "goal")
-                        #end = time.time()
-                        #print("Process Time", end - start)
-            #print(len(trace_list))
+                        end = time.time()
+                        print("Process Time", end - start)
 
             
 
 
     if goal_reached == 1 :
-            fpath_x = []
-            fpath_y = []
+
             fpath_steer = []
             
             curr_trace = trace_list[-1]
-            
+
             while( curr_trace.index != -1 ):
-                fpath_x.append( curr_trace.state.x )
-                fpath_y.append( curr_trace.state.y )
                 fpath_steer.append( curr_trace.state.steer )
                 curr_trace = trace_list[ curr_trace.index ]
                 
-            plt.scatter( fpath_x, fpath_y)
-
-
-            #print(fpath_x[-2], fpath_y[-2])
-
-            #end = time.time()
-            #print("Process Time", end - start)
-
-            plt.axis( 'equal' )
-            #plt.show()
-            plt.savefig('path.png')
-            print(fpath_steer[-2])
-            #return fpath_steer[-2]
+            
+            return fpath_steer[-2]
 
 
 
     if (goal_reached == 0) & (grid_goal ==0 ) :
-            fpath_x = []
-            fpath_y = []
+
             fpath_steer = []
             
-            print("low_index:",low_index)
             curr_trace = trace_list[low_index]
             
             while( curr_trace.index != -1 ):
-                fpath_x.append( curr_trace.state.x )
-                fpath_y.append( curr_trace.state.y )
+
                 fpath_steer.append( curr_trace.state.steer )
                 curr_trace = trace_list[ curr_trace.index ]
                     
-            plt.scatter( fpath_x, fpath_y)
-
-            #print(fpath_x[-2], fpath_y[-2])
-            
-
-            plt.axis( 'equal' )
-            #plt.show()
-            plt.savefig('path.png')
-            print(fpath_steer[-2])
-            #return fpath_steer[-2]
+            return fpath_steer[-2]
 
 
     if grid_goal == 1:
-            #print("here")
-            fpath_x = []
-            fpath_y = []
+
             fpath_steer = []
             
             curr_trace = trace_list[path_index]
             
             while( curr_trace.index != -1 ):
-                fpath_x.append( curr_trace.state.x )
-                fpath_y.append( curr_trace.state.y )
                 fpath_steer.append( curr_trace.state.steer )
                 next_trace = curr_trace
                 curr_trace = trace_list[ curr_trace.index ]
-              
-            plt.scatter( fpath_x, fpath_y )
-
-            
-            print(fpath_steer[-2])
-            #end = time.time()
-            #print("Process Time", end - start)
-
-
-
-            plt.axis( 'equal' )
-            #plt.show()
-            plt.savefig('path.png')
-            #return fpath_steer[-2]
-     
-    for i in range( len(fpath_x) ):
-            
-            marker = Marker()
-            marker.header.frame_id = "/neck"
-            marker.id = i
-            marker.type = marker.SPHERE
-            marker.action = marker.ADD
-            marker.scale.x = 0.2
-            marker.scale.y = 0.2
-            marker.scale.z = 0.2
-            marker.color.a = 1.0
-            marker.color.r = 1.0
-            marker.color.g = 1.0
-            marker.color.b = 0.0
-            #marker.lifetime = rospy.Duration(0.5)
-            marker.pose.orientation.w = 1.0
-            marker.pose.position.x = fpath_x[i] + x_offset
-            marker.pose.position.y = fpath_y[i] + y_offset
-            marker.pose.position.z = 2
-
-            markerArray.markers.append(marker)
-
-    publisher.publish(markerArray)
-    return fpath_steer[-2]
-
-
-def steerCallback(msg):
-    current_state.steer = msg.data
+                          
+            return fpath_steer[-2]
     
-def callback(msg):
-
-    global grid
-
-    for i in range(grid.shape[0]):
-            for j in range(grid.shape[1]):
-                grid[j,i] = msg.data[ grid.shape[0] * i + j ]
-
-    #print(grid_data)
-
-    f = open( "grid.csv", "w" )
-  
-    for i in range(grid.shape[0]):
-            for j in range(grid.shape[1]):
-                f.write( np.str( grid[i][j] ) )
-                f.write( ", " )
-            f.write( "\n" )
-
-    f.close()
-               
-    coll_cell_side =  msg.info.resolution
-
-    
-
-    search_service()   
-
-  
-def listener():
-
-
-
-    rospy.Subscriber( "obstacle_grid", OccupancyGrid, callback, queue_size=1 )
-    rospy.Subscriber( "/currentSteerAngle", Float32, steerCallback )
-
-
-    rospy.spin()
-
-def search_service():
-
-    print( "Steer : ", search() )  
-
             
     
 if __name__== "__main__":
-    
-    rospy.init_node( 'astar', anonymous=True)
-    
     listener()
+   
+    
 
     
 
